@@ -103,7 +103,7 @@ def mode2(ppFile, missingGr, coreDir, coreSet, queryID, outDir, fasDiff):
     refspecFile = '%s/%s/%s/last_refspec.txt' % (outDir, coreSet, queryID)
     for g in fcatFn.readFile(refspecFile):
         groupRefspec[g.split('\t')[0]] = g.split('\t')[1]
-    # get the refspec sequence used as seed for each group (only written by fcat --matchedSeed / --windowFallback)
+    # get the refspec sequence used as seed for each group (only written by fcat --allRefCopies / --checkLowerHits)
     groupSeed = {}
     seedInfoFile = '%s/%s/%s/seed_info.txt' % (outDir, coreSet, queryID)
     if os.path.exists(seedInfoFile):

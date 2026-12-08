@@ -129,7 +129,7 @@ def readRefspecFile(refspecFile):
         groupRefspec[line.split('\t')[0]] = line.split('\t')[1]
     return(groupRefspec)
 
-def prepareJob(coreDir, coreSet, queryID, refspecList, outDir, coreTaxa_dir, annoDir, annoQuery, force, cpus, matchedSeed = False, windowFallback = False):
+def prepareJob(coreDir, coreSet, queryID, refspecList, outDir, coreTaxa_dir, annoDir, annoQuery, force, cpus, allRefCopies = False, checkLowerHits = False):
     fdogJobs = []
     ignored = []
     groupRefspec = {}
@@ -148,7 +148,7 @@ def prepareJob(coreDir, coreSet, queryID, refspecList, outDir, coreTaxa_dir, ann
                 else:
                     outPath = '%s/fcatOutput/%s/%s/fdogOutput/%s' % (outDir, coreSet, queryID, refspec)
                     if not os.path.exists('%s/%s/%s.phyloprofile' % (outPath, groupID, groupID)) or force:
-                        fdogJobs.append([groupFa, groupID, refspec, outPath, coreTaxa_dir, hmmPath, searchTaxa_path, force, matchedSeed, windowFallback])
+                        fdogJobs.append([groupFa, groupID, refspec, outPath, coreTaxa_dir, hmmPath, searchTaxa_path, force, allRefCopies, checkLowerHits])
                     groupRefspec[groupID] = refspec
     else:
         sys.exit('No core group found at %s' % (coreDir + '/core_orthologs/' + coreSet))
@@ -165,20 +165,20 @@ def countRefCore(refSpec, hmmPath, coreGroup):
 
 
 def runFdog(args):
-    (seqFile, jobName, refSpec, outPath, coreTaxa_path, hmmPath, searchTaxa_path, force, matchedSeed, windowFallback) = args
+    (seqFile, jobName, refSpec, outPath, coreTaxa_path, hmmPath, searchTaxa_path, force, allRefCopies, checkLowerHits) = args
     fdog = 'fdog.run --seqFile %s --jobName %s --refspec %s --outpath %s --corepath %s --hmmpath %s --searchpath %s --fasOff --reuseCore --cpu 1' % (seqFile, jobName, refSpec, outPath, coreTaxa_path, hmmPath, searchTaxa_path)
     if force:
         fdog += ' --force'
     if countRefCore(refSpec, hmmPath, jobName) > 1:
-        if matchedSeed:
+        if allRefCopies:
             # keep fDOG's score window; accept a candidate if its best reverse BLAST hit
             # is any of the refspec sequences of this group, and use that one as seed
-            fdog += ' --matchedSeed'
+            fdog += ' --allRefCopies'
         else:
             fdog += ' --scoreCutoff 100' # set a low score cutoff to find more orthologs
-    if windowFallback:
+    if checkLowerHits:
         # check hits below the score window only if no hit within the window is accepted
-        fdog += ' --windowFallback'
+        fdog += ' --checkLowerHits'
     fdog += ' > /dev/null 2>&1'
     try:
         subprocess.run([fdog], shell=True, check=True)
@@ -187,14 +187,15 @@ def runFdog(args):
 
 
 def writeSeedInfo(outDir, coreSet, queryID, groupRefspec):
-    """ Collect the <groupID>.seed_info.tsv files written by fDOG (--matchedSeed / --windowFallback)
+    """ Collect the <groupID>.seed_info.tsv files written by fDOG (--allRefCopies / --checkLowerHits)
     into fcatOutput/<coreSet>/<queryID>/seed_info.txt
     Columns: groupID, refspec, seedID (refspec sequence used as seed), seedRank (position of the seed
-    among the refspec sequences of the group), fallback (1 = ortholog found only below the score window)
+    among the refspec sequences of the group), lowerHit (1 = ortholog found only among the lower-scoring hits
+    below the score window, i.e. with --checkLowerHits)
     """
     seedInfoFile = '%s/fcatOutput/%s/%s/seed_info.txt' % (outDir, coreSet, queryID)
     with open(seedInfoFile, 'w') as out:
-        out.write('groupID\trefspec\tseedID\tseedRank\tfallback\n')
+        out.write('groupID\trefspec\tseedID\tseedRank\tlowerHit\n')
         for groupID in sorted(groupRefspec):
             refspec = groupRefspec[groupID]
             infoFile = '%s/fcatOutput/%s/%s/fdogOutput/%s/%s.seed_info.tsv' % (outDir, coreSet, queryID, refspec, groupID)
@@ -449,8 +450,8 @@ def searchOrtho(args):
         cpus = mp.cpu_count()-1
     force = args.force
     keep = args.keep
-    matchedSeed = getattr(args, 'matchedSeed', False)
-    windowFallback = getattr(args, 'windowFallback', False)
+    allRefCopies = getattr(args, 'allRefCopies', False)
+    checkLowerHits = getattr(args, 'checkLowerHits', False)
 
     currDir = os.getcwd()
 
@@ -473,7 +474,7 @@ def searchOrtho(args):
     print('Preparing...')
     groupRefspec = {}
     if status == 0:
-        (fdogJobs, ignored, groupRefspec) = prepareJob(coreDir, coreSet, queryID, refspecList, outDir, coreTaxa_dir, annoDir, annoQuery, force, cpus, matchedSeed, windowFallback)
+        (fdogJobs, ignored, groupRefspec) = prepareJob(coreDir, coreSet, queryID, refspecList, outDir, coreTaxa_dir, annoDir, annoQuery, force, cpus, allRefCopies, checkLowerHits)
         print('Searching orthologs...')
         os.chdir('%s/fcatOutput/%s/%s' % (outDir, coreSet, queryID))
         fdogOut = []
@@ -499,8 +500,8 @@ def searchOrtho(args):
             for g in groupRefspec:
                 refspecFile.write('%s\t%s\n' % (g, groupRefspec[g]))
             refspecFile.close()
-        # write the refspec sequence used as seed for each group (and whether it was found by the fallback)
-        if (matchedSeed or windowFallback) and len(groupRefspec) > 0:
+        # write the refspec sequence used as seed for each group (and whether it was found among the lower-scoring hits)
+        if (allRefCopies or checkLowerHits) and len(groupRefspec) > 0:
             writeSeedInfo(outDir, coreSet, queryID, groupRefspec)
 
     # if not status == 2:
@@ -552,8 +553,8 @@ def main():
     optional.add_argument('--cpus', help='Number of CPUs used for annotation. Default = 4', action='store', default=4, type=int)
     optional.add_argument('--force', help='Force overwrite existing data', action='store_true', default=False)
     optional.add_argument('--keep', help='Keep temporary phyloprofile data', action='store_true', default=False)
-    optional.add_argument('--matchedSeed', help='If a reference species has several sequences in a core group: keep the score window and accept a candidate whose best reverse BLAST hit is any of them; that sequence is used as seed (fDOG --matchedSeed). Without this option fCAT switches the score window off for such groups (--scoreCutoff 100)', action='store_true', default=False)
-    optional.add_argument('--windowFallback', help='If no hit within the score window passes the reverse search, also check the other top hits (fDOG --windowFallback)', action='store_true', default=False)
+    optional.add_argument('-a', '--allRefCopies', help='Use all copies of the reference gene. If a reference species has several sequences (copies) in a core group, a candidate is accepted if its best reverse BLAST hit is any of these copies; the copy it matched is used as seed for the ortholog search. Without this option fCAT uses only the first copy and switches fDOG\'s score window off for such groups (--scoreCutoff 100). Passed to fDOG as --allRefCopies', action='store_true', default=False)
+    optional.add_argument('-l', '--checkLowerHits', help='Check lower-scoring hits. If none of the best-scoring candidates (those within fDOG\'s score window) is confirmed as ortholog by the reverse search, also check the lower-scoring candidates among fDOG\'s best hits (--hitLimit). Orthologs found this way are marked with lowerHit = 1 in seed_info.txt. Passed to fDOG as --checkLowerHits', action='store_true', default=False)
     args = parser.parse_args()
 
     start = time.time()
