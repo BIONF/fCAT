@@ -129,6 +129,7 @@ Any bug reports or comments, suggestions are highly appreciated. Please [open an
 # Contributors
 - [Vinh Tran](https://github.com/trvinh)
 - [Giang Nguyen](https://github.com/giangnguyen0709)
+- [Krishna Bellamkonda](https://github.com/KrishnaBellamkonda711)
 - [Ingo Ebersberger](https://github.com/ebersber)
 
 # How-To Cite
