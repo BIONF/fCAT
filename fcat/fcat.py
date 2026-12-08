@@ -136,6 +136,8 @@ def main():
     optional.add_argument('--noDomain', help='Not output feature domain files', action='store_true', default=False)
     optional.add_argument('--keep', help='Keep temporary phyloprofile data', action='store_true', default=False)
     optional.add_argument('--bidirectional', help=argparse.SUPPRESS, action='store_true', default=False)
+    optional.add_argument('-a', '--allRefCopies', help='Use all copies of the reference gene. If a reference species has several sequences (copies) in a core group, a candidate is accepted if its best reverse BLAST hit is any of these copies; the copy it matched is used as seed for the ortholog search and for the mode 2 cutoff. Without this option fCAT uses only the first copy and switches fDOG\'s score window off for such groups (--scoreCutoff 100). Passed to fDOG as --allRefCopies', action='store_true', default=False)
+    optional.add_argument('-l', '--checkLowerHits', help='Check lower-scoring hits. If none of the best-scoring candidates (those within fDOG\'s score window) is confirmed as ortholog by the reverse search, also check the lower-scoring candidates among fDOG\'s best hits (--hitLimit). Orthologs found this way are marked with lowerHit = 1 in seed_info.txt. Passed to fDOG as --checkLowerHits', action='store_true', default=False)
 
     args = parser.parse_args()
 
