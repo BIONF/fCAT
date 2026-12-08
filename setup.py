@@ -26,7 +26,7 @@ with open("README.md", "r") as input:
 
 setup(
     name="fcat",
-    version="0.1.11",
+    version="0.2.0",
     python_requires='>=3.12.0',
     description="Python package for fCAT, a feature-aware completeness assessment tool",
     long_description=long_description,
@@ -42,7 +42,7 @@ setup(
         'ete4',
         'six',
         'greedyFAS>=1.18.0',
-        'fdog>=1.0.0',
+        'fdog>=1.3.0',
         'rpy2',
         'tzlocal',
         'scipy'
